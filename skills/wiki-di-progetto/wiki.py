@@ -725,7 +725,8 @@ function cerca(q) {
     for (const t of termini) {
       const inT = titolo.includes(t), inTag = tag.includes(t), inX = testo.includes(t), inP = perc.includes(t);
       if (!(inT || inTag || inX || inP)) { ok = false; break; }
-      punti += (inT ? 10 : 0) + (inTag ? 6 : 0) + (inP ? 3 : 0) + (inX ? 1 : 0);
+      const volte = inX ? testo.split(t).length - 1 : 0;
+      punti += (inT ? 10 : 0) + (inTag ? 6 : 0) + (inP ? 3 : 0) + Math.min(volte, 40) / 4;
     }
     if (ok) ris.push([punti, p]);
   }
