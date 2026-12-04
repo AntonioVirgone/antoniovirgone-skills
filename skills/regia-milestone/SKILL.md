@@ -38,7 +38,7 @@ La consegna (`prompt`) contiene:
 - il numero dell'issue, con l'invito a leggerla tutta (`gh issue view <n>`), e i documenti da leggere prima: `CLAUDE.md`, la guida o gli ADR che l'issue cita, il codice di partenza;
 - **cosa cambia rispetto all'issue**, se qualcosa è cambiato, poi il resto in breve;
 - la **verifica** che chiede il «Fatto quando», con gli strumenti del progetto. Nei progetti Unity aggiungi le regole dell'Editor condiviso: prima di ogni comando MCP controlla `Application.dataPath`, non toccare l'Editor di un'altra sessione o di un altro progetto, aspetta e avvisa. A fine lavoro `runInBackground` torna a `false` e l'Editor torna sul checkout principale;
-- quello che chiede l'approvazione dell'utente (disegni, movimento, suoni, testi) e in che forma portarlo: catture, video, tabella prima/dopo;
+- quello che chiede l'approvazione dell'utente (disegni, movimento, suoni, testi) e in che forma portarlo: catture, video, tabella prima/dopo. I file che restano fuori da git (video, build) vanno salvati nel checkout principale, non nel worktree, che verrà cancellato;
 - **«Il merge non lo fai: lo fa l'utente. Il tuo worktree non cancellarlo: lo fa la sessione principale dopo il merge.»**;
 - cosa mettere nel rapporto finale: link della PR, percorsi assoluti di catture e video, cosa è verificato e cosa no, e quello che servirà alle issue successive (una misura, un limite).
 
@@ -81,6 +81,7 @@ Prima di proporre la prossima issue, in quest'ordine:
 3. Controlla il worktree della sottosessione:
    - `git status --porcelain`: le sole modifiche ammesse sono il rumore noto dello strumento. In Unity sono `.vscode/settings.json` e `runInBackground` in `ProjectSettings.asset`. Qualsiasi altra modifica, mostrala all'utente prima di cancellare;
    - nessun processo aperto sul worktree, per esempio un Editor.
+   - nessun file fuori da git che serva ancora, come i video in `Logs/`: se c'è, copialo nel checkout principale prima di cancellare.
 4. Cancella il worktree e il branch dal checkout principale: `git worktree remove [--force] <worktree>` e `git branch -d <branch>`.
 5. Archivia la sottosessione, se l'app non l'ha già archiviata da sola al merge.
 6. Proponi la prossima issue: una riga su cosa fa, cosa chiederà all'utente e se servirà una risorsa contesa.
