@@ -11,6 +11,12 @@ Questa sessione è la **regia**: smista, avvia, controlla, riferisce. Il lavoro 
 
 Il ciclo per ogni issue è: **proposta → via dell'utente → sottosessione → PR → merge dell'utente → pulizia**. Poi si ricomincia con la prossima, finché la milestone non è chiusa.
 
+Le regole del ciclo le ha già decise l'utente, quindi non si richiedono:
+- **Il merge lo fa sempre l'utente.** La regia e le sottosessioni non fondono mai.
+- **Il ciclo finisce quando la milestone è chiusa**, cioè dopo la sua ultima issue, che di solito è il rilascio. Se un'issue di fuori blocca il rilascio, per esempio il rilascio della milestone prima, entra anche lei nel giro e si fa prima del rilascio.
+- **Una sottosessione alla volta.** Se due issue si possono fare in parallelo, dillo all'utente quando proponi la prossima e decide lui sul momento. Si possono fare in parallelo se nessuna aspetta l'altra, non toccano gli stessi file e non usano la stessa risorsa contesa.
+- **Il worktree di un'issue della milestone già fusa lo pulisce la regia**, anche se a lavorarla è stata un'altra sessione, coi controlli del passo 5.
+
 Milestone: $ARGUMENTS
 
 ## 1. Smistamento
@@ -18,9 +24,9 @@ Milestone: $ARGUMENTS
 1. Leggi `CLAUDE.md` / `AGENTS.md`, `docs/agents/milestone.md` e le etichette di triage del progetto.
 2. Prendi le issue della milestone, aperte e chiuse, con corpo ed etichette: `gh issue list --milestone "<titolo>" --state all --json number,title,state,labels,body`.
 3. Mettile in ordine di lavoro seguendo `## Bloccata da` e `## Ordine consigliato`. A parità di condizioni, prima quelle che sbloccano più issue. Alla fine vanno il rilascio e le issue `ready-for-human`.
-4. Segna anche quello che sta **fuori** dalla milestone: un rilascio di un'altra milestone che deve uscire prima, un passo dell'utente.
+4. Segna anche quello che sta **fuori** dalla milestone: un rilascio di un'altra milestone che deve uscire prima, un passo dell'utente. Un'issue di fuori che blocca il rilascio va in tabella, prima del rilascio.
 5. Allinea il main del **checkout principale**: `git pull --ff-only`. I file sporchi locali dell'utente restano come sono.
-6. Mostra all'utente una tabella con le colonne numero, titolo e perché lì, e proponi la prima. Insieme, metti sul tavolo i dubbi sul ciclo. Al primo giro lo sono sempre chi fa il merge e dove finisce il ciclo.
+6. Mostra all'utente una tabella con le colonne numero, titolo e perché lì, e proponi la prima. Insieme, metti sul tavolo solo i dubbi che le regole del ciclo non risolvono già. Fra i dubbi c'è anche un worktree rimasto di un'issue già fusa: si pulisce, ma prima l'utente lo sa.
 
 Fatto quando: ogni issue aperta ha il suo posto, l'utente conosce i blocchi esterni e ha davanti la prima proposta.
 
@@ -79,12 +85,13 @@ Prima di proporre la prossima issue, in quest'ordine:
 1. Verifica che la PR sia `MERGED`.
 2. Allinea il main del checkout principale: `git pull --ff-only`.
 3. Controlla il worktree della sottosessione:
+   - è ancora suo: l'app può dare la cartella di un worktree chiuso a una sessione nuova, col suo branch nuovo. Guarda il branch in `git worktree list` e la `cwd` delle sessioni vive (`list_sessions`). Se la cartella è di un'altra sessione non si tocca: cancella solo il branch dell'issue fusa;
    - `git status --porcelain`: le sole modifiche ammesse sono il rumore noto dello strumento. In Unity sono `.vscode/settings.json` e `runInBackground` in `ProjectSettings.asset`. Qualsiasi altra modifica, mostrala all'utente prima di cancellare;
    - nessun processo aperto sul worktree, per esempio un Editor.
    - nessun file fuori da git che serva ancora, come i video in `Logs/`: se c'è, copialo nel checkout principale prima di cancellare.
 4. Cancella il worktree e il branch dal checkout principale: `git worktree remove [--force] <worktree>` e `git branch -d <branch>`.
 5. Archivia la sottosessione, se l'app non l'ha già archiviata da sola al merge.
-6. Proponi la prossima issue: una riga su cosa fa, cosa chiederà all'utente e se servirà una risorsa contesa.
+6. Proponi la prossima issue: una riga su cosa fa, cosa chiederà all'utente e se servirà una risorsa contesa. Se un'altra issue si potrebbe fare in parallelo, dillo.
 
 Fatto quando: main è sul merge appena fatto, il worktree e il branch non ci sono più, e l'utente ha davanti la proposta successiva.
 
