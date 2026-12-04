@@ -3,9 +3,12 @@
 che tiene il tetto di 6 processi pesanti per tutto il Mac (viene da age-of-dinos, dove un controllo
 statico ne ha lanciati 200 insieme). Rifiuta il comando se un suo pezzo lancia Unity senza passare da
 pesante.sh, anche dentro uno script che il comando esegue (i file che nomina, fino a due livelli, con le
-variabili assegnate nel comando stesso sostituite). Non segue i file nominati da chi li legge soltanto (sed,
-cat, grep…), e nei file che segue salta i commenti e, negli script Python, i docstring: lì si citano i
-comandi, non si lanciano. Legge il JSON dell'hook su stdin; esce con 2 per rifiutare, 0 per lasciare.
+variabili assegnate nel comando stesso sostituite). Segue solo gli script (estensione da script o #! in
+testa), non quelli sotto Logs/, Library/ e Temp/ di un progetto Unity, né l'hook e i suoi test (anche la loro
+copia in un altro worktree), né i file nominati da chi li legge soltanto (sed, cat, grep, git…). Salta il
+corpo di un heredoc dato solo a chi legge (il messaggio di un commit, il corpo di una PR) se non finisce in
+un file, e nei file che segue i commenti e, negli script Python, i docstring: lì si citano i comandi, non si
+lanciano. Legge il JSON dell'hook su stdin; esce con 2 per rifiutare, 0 per lasciare.
 I test: python3 -m unittest test_blocca_pesanti, dalla cartella tools/hooks."""
 
 import io
@@ -36,6 +39,16 @@ PREFIXES = {"nice", "nohup", "time", "exec", "env", "caffeinate", "sudo", "xargs
 SEGMENT = re.compile(r"\n|;|&&|\|\||\||&|\$\(|`|\(|\)|\{|\}|\bthen\b|\bdo\b|\belse\b")
 ASSIGN = re.compile(r"(?:^|[\s;&|(])([A-Za-z_]\w*)=(\"[^\"]*\"|'[^']*'|[^\s;&|()]+)")
 MAX_FILE = 1_000_000
+# Gli script che l'hook segue; un file con un'altra estensione lo segue solo se comincia con #!.
+SCRIPTS = (".sh", ".bash", ".zsh", ".command", ".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl")
+# Le cartelle di un progetto Unity (quelle accanto a ProjectSettings) con solo roba generata: log, cache, pagine.
+GENERATED = {"Logs", "Library", "Temp"}
+# L'hook e i suoi test, anche nella copia di un altro worktree.
+SELF = {os.path.basename(__file__), "test_" + os.path.basename(__file__)}
+# L'inizio di un heredoc: <<EOF, <<-EOF, <<'EOF', <<"EOF" (non <<< né lo spostamento di bit).
+HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_]\w*)\1")
+# Le redirezioni che non scrivono un file: 2>&1, >&2, >/dev/null.
+NOT_A_FILE = re.compile(r"\d*>>?\s*/dev/null|\d*>&\d")
 
 
 def expand(text, values):
@@ -69,6 +82,36 @@ def segments(text):
             yield segment.strip()
 
 
+def is_data(line):
+    """Se la riga dà il suo heredoc solo a chi legge (cat, git, gh…) e non lo scrive in un file: allora il
+    corpo è testo, come il messaggio di un commit, e non comandi."""
+    if ">" in NOT_A_FILE.sub("", line):
+        return False
+    words = [first_word(segment) for segment in segments(line) if segment]
+    return all(word in READERS and word != "tee" for word in words)
+
+
+def without_data_heredocs(text):
+    """Il testo coi corpi degli heredoc di is_data svuotati; le righe restano al loro posto. Un heredoc
+    senza la riga che lo chiude resta com'è."""
+    lines = text.split("\n")
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        tags = [tag for _, tag in HEREDOC.findall(line)]
+        if not tags or not is_data(line):
+            continue
+        for tag in tags:
+            end = next((j for j in range(i, len(lines)) if lines[j].strip() == tag), None)
+            if end is None:
+                break
+            for j in range(i, end):
+                lines[j] = ""
+            i = end + 1
+    return "\n".join(lines)
+
+
 def is_heavy(segment):
     return HEAVY.search(segment) is not None
 
@@ -89,8 +132,7 @@ def heavy_segments(text):
 
 
 def files_named(text, cwd):
-    """I file di testo che il comando nomina fuori dai comandi che leggono soltanto: gli script che può
-    eseguire."""
+    """Gli script che il comando nomina fuori dai comandi che leggono soltanto: quelli che può eseguire."""
     names = set()
     for segment in segments(text):
         if first_word(segment) in READERS:
@@ -99,9 +141,36 @@ def files_named(text, cwd):
             path = os.path.expanduser(token)
             if not os.path.isabs(path):
                 path = os.path.join(cwd, path)
-            if os.path.isfile(path) and os.path.getsize(path) < MAX_FILE and not path.endswith((".log", ".xml", ".json", ".txt", ".md", ".cs", ".asset", ".png", ".unity", ".prefab", ".meta")):
-                names.add(os.path.realpath(path))
+            if os.path.isfile(path) and os.path.getsize(path) < MAX_FILE:
+                path = os.path.realpath(path)
+                if is_script(path) and not in_generated_folder(path):
+                    names.add(path)
     return names
+
+
+def is_script(path):
+    if path.endswith(SCRIPTS):
+        return True
+    try:
+        with open(path, "rb") as handle:
+            return handle.read(2) == b"#!"
+    except OSError:
+        return False
+
+
+def in_generated_folder(path):
+    folder = os.path.dirname(path)
+    while os.path.dirname(folder) != folder:
+        parent = os.path.dirname(folder)
+        if os.path.basename(folder) in GENERATED and os.path.isdir(os.path.join(parent, "ProjectSettings")):
+            return True
+        folder = parent
+    return False
+
+
+def is_the_hook(path):
+    return os.path.dirname(path) == HERE or (
+        os.path.basename(path) in SELF and os.path.basename(os.path.dirname(path)) == "hooks")
 
 
 def is_python(path, content):
@@ -145,6 +214,7 @@ def code_only(path, content):
 
 
 def check(text, cwd, depth, seen, problems):
+    text = without_data_heredocs(text)
     values = assignments(text)
     text = expand(text, values)
     for segment in heavy_segments(text):
@@ -152,7 +222,7 @@ def check(text, cwd, depth, seen, problems):
     if depth == 0:
         return
     for path in files_named(text, cwd):
-        if path in seen or path.endswith(WRAPPER) or os.path.dirname(path) == HERE:
+        if path in seen or path.endswith(WRAPPER) or is_the_hook(path):
             continue
         seen.add(path)
         try:

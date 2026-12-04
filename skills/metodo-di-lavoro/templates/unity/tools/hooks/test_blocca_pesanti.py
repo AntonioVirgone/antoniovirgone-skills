@@ -57,6 +57,26 @@ class Blocca(unittest.TestCase):
             script(folder, "fuori.sh", f"bash {folder}/dentro.sh\n")
             self.assertTrue(problems("bash fuori.sh", folder))
 
+    def test_heredoc_a_un_interprete(self):
+        # Un heredoc dato a bash o a python, o mandato a bash da cat, si esegue.
+        self.assertTrue(problems(f"bash <<'EOF'\n{UNITY} -batchmode -quit\nEOF"))
+        self.assertTrue(problems(f"python3 - <<EOF\nimport subprocess\nsubprocess.run(['{UNITY}', '-batchmode'])\nEOF"))
+        self.assertTrue(problems(f"cat <<'EOF' | bash\n{UNITY} -batchmode -quit\nEOF"))
+
+    def test_heredoc_in_un_file(self):
+        # Un heredoc che finisce in un file può diventare uno script: resta letto.
+        self.assertTrue(problems(f"cat > lancia.sh <<'EOF'\n{UNITY} -batchmode -quit\nEOF\nbash lancia.sh"))
+        self.assertTrue(problems(f"tee lancia.sh <<'EOF'\n{UNITY} -batchmode -quit\nEOF"))
+
+    def test_heredoc_senza_fine(self):
+        # Senza la riga che lo chiude, l'heredoc resta tutto letto.
+        self.assertTrue(problems(f"cat <<'EOF'\nciao\n{UNITY} -batchmode -quit"))
+
+    def test_script_senza_estensione(self):
+        with tempfile.TemporaryDirectory() as folder:
+            script(folder, "lancia", f"#!/bin/bash\n{UNITY} -batchmode -quit\n")
+            self.assertTrue(problems("./lancia", folder))
+
     def test_rifiuta_dal_json(self):
         data = {"tool_name": "Bash", "tool_input": {"command": f"{UNITY} -batchmode"}, "cwd": ROOT}
         with mock.patch.object(sys, "stdin", io.StringIO(json.dumps(data))), redirect_stderr(io.StringIO()):
@@ -97,6 +117,53 @@ class Lascia(unittest.TestCase):
     def test_l_hook_e_i_suoi_test(self):
         self.assertFalse(problems("python3 tools/hooks/blocca_pesanti.py < /dev/null"))
         self.assertFalse(problems("python3 tools/hooks/test_blocca_pesanti.py"))
+
+    def test_l_hook_di_un_altro_worktree(self):
+        # L'hook attivo può essere quello del checkout principale: la copia del worktree resta l'hook.
+        with tempfile.TemporaryDirectory() as folder:
+            os.makedirs(os.path.join(folder, "tools", "hooks"))
+            for name in ("blocca_pesanti.py", "test_blocca_pesanti.py"):
+                script(folder, f"tools/hooks/{name}", f'HEAVY = "MacOS/Unity"\nUNITY = "{UNITY} -batchmode"\n')
+                self.assertFalse(problems(f"python3 tools/hooks/{name}", folder))
+
+    def test_commit_che_nomina_la_wiki(self):
+        # Il messaggio di commit in un heredoc nomina la pagina generata, che cita i comandi del CLAUDE.md (#160).
+        with tempfile.TemporaryDirectory() as folder:
+            os.makedirs(os.path.join(folder, "ProjectSettings"))
+            os.makedirs(os.path.join(folder, "Logs", "wiki"))
+            os.makedirs(os.path.join(folder, "tools"))
+            script(folder, "Logs/wiki/index.html", f"<pre>{UNITY} -batchmode -executeMethod X</pre>\n")
+            script(folder, "tools/wiki.py", '"""Scrive Logs/wiki/index.html."""\nprint("wiki")\n')
+            command = ("git add tools/wiki.py && git commit -m \"$(cat <<'EOF'\n"
+                       "La wiki interna (#139)\n\n"
+                       "tools/wiki.py scrive Logs/wiki/index.html dai Markdown.\n"
+                       "EOF\n)\"")
+            self.assertFalse(problems(command, folder))
+            self.assertFalse(problems("git add tools/wiki.py Logs/wiki/index.html && git commit -m wiki", folder))
+
+    def test_heredoc_di_documentazione(self):
+        # Il corpo di una PR o di un'issue cita i comandi, non li lancia.
+        self.assertFalse(problems("gh pr create --title Hook --body \"$(cat <<'EOF'\n"
+                                  f"Si lancia con `{UNITY} -batchmode -runTests`.\n"
+                                  "EOF\n)\""))
+        self.assertFalse(problems(f"cat <<-EOF\n\t{UNITY} -batchmode\n\tEOF\necho fatto"))
+
+    def test_file_che_non_sono_script(self):
+        with tempfile.TemporaryDirectory() as folder:
+            script(folder, "pagina.html", f"<pre>{UNITY} -batchmode -quit</pre>\n")
+            script(folder, "note.md", f"Si lancia con `{UNITY} -batchmode`.\n")
+            script(folder, "dati.json", f'{{"comando": "{UNITY} -batchmode"}}\n')
+            self.assertFalse(problems("open pagina.html", folder))
+            self.assertFalse(problems("code note.md dati.json", folder))
+
+    def test_cartelle_generate_di_unity(self):
+        # Logs, Library e Temp di un progetto Unity hanno solo roba generata.
+        with tempfile.TemporaryDirectory() as folder:
+            os.makedirs(os.path.join(folder, "ProjectSettings"))
+            for name in ("Logs", "Library", "Temp"):
+                os.makedirs(os.path.join(folder, name))
+                script(folder, f"{name}/giro.sh", f"#!/bin/bash\n{UNITY} -batchmode -quit\n")
+                self.assertFalse(problems(f"open {name}/giro.sh", folder))
 
     def test_lascia_dal_json(self):
         data = {"tool_name": "Bash", "tool_input": {"command": "git status"}, "cwd": ROOT}
