@@ -25,6 +25,8 @@ Issue, PR, commit, documentazione e commenti nel codice in **italiano**. Identif
   - `milestone.md`: l'ordine delle milestone, le dipendenze, i percorsi paralleli e i rilasci;
   - `rilasci.md`, quando il progetto rilascia: i comandi di build, prova e caricamento, e per itch.io i dati che chiede la skill `pubblicazione-itch-io` (progetto butler, id della dashboard, note del rilascio e del devlog).
 
+La **wiki** del progetto è la pagina HTML interna che mette insieme questi documenti per consultarli: non si scrive, si rigenera con `tools/wiki.py` e non esce dal computer (skill `wiki-di-progetto`).
+
 Niente piano separato per milestone: il grill di una milestone produce le sue issue, e l'ordine sta nelle loro sezioni `## Bloccata da` e `## Ordine consigliato`.
 
 ## Milestone
@@ -128,6 +130,7 @@ La PR dice cosa è stato verificato e come, e cosa no.
    ```
 
 5. Per un progetto Unity, i passi di [UNITY.md](UNITY.md#applicare-la-parte-unity).
-6. Skill del progetto che rifanno quelle di qui (`<progetto>-nuova-issue`, `<progetto>-chiusura-milestone`) si tolgono, portando in `docs/agents/` quello che avevano di specifico.
+6. La **wiki** del progetto, con la skill `wiki-di-progetto`: `tools/wiki.py`, `wiki.json` e la pagina fuori da git.
+7. Skill del progetto che rifanno quelle di qui (`<progetto>-nuova-issue`, `<progetto>-chiusura-milestone`) si tolgono, portando in `docs/agents/` quello che avevano di specifico.
 
-Fatto quando: le etichette e le milestone sono su GitHub, `docs/agents/` e il rimando nel `CLAUDE.md` sono nella PR del progetto.
+Fatto quando: le etichette e le milestone sono su GitHub, `docs/agents/`, il rimando nel `CLAUDE.md`, `tools/wiki.py` e `wiki.json` sono nella PR del progetto.
