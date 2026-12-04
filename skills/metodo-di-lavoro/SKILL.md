@@ -70,6 +70,7 @@ Un'idea nuova o una milestone che tocca passa da un **grill** (skill `grilling`)
 ## Sessioni, branch e PR
 
 - **Una sessione per issue**, nel suo worktree (`.claude/worktrees/<nome>`), su un branch `claude/<slug>` da `origin/main` aggiornato.
+- Una milestone intera si può lavorare con la skill `regia-milestone`: una sessione di regia smista le issue e ne avvia una alla volta in una sottosessione.
 - Il codice arriva su `main` solo con una PR che chiude l'issue (`Closes #N`). Più issue nella stessa PR solo se sono piccole e della stessa milestone.
 - Il **merge lo fa sempre l'utente**, con un merge commit. Il branch si cancella al merge, e il worktree subito dopo.
 - Le correzioni dopo una revisione sono **commit nuovi** sullo stesso branch: niente `--amend` né force push su una PR aperta.
