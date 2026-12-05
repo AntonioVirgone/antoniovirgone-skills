@@ -355,10 +355,14 @@ class Pagina:
             segnaposto.append(h)
             return f"\x00{len(segnaposto) - 1}\x00"
 
+        def solo_testo(t):  # per gli attributi, come l'alt di un'immagine: il codice senza tag
+            return re.sub(r"\x00(\d+)\x00",
+                          lambda m: html.unescape(re.sub(r"<[^>]+>", "", segnaposto[int(m.group(1))])), t)
+
         s = re.sub(r"(`+)(.+?)\1", lambda m: metti(f"<code>{html.escape(m.group(2).strip())}</code>"), s)
         s = re.sub(r"<(https?://[^>\s]+)>", lambda m: metti(self.ancora(m.group(1), html.escape(m.group(1)))), s)
         s = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)",
-                   lambda m: metti(self.immagine(m.group(2), m.group(1))), s)
+                   lambda m: metti(self.immagine(m.group(2), solo_testo(m.group(1)))), s)
         s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)",
                    lambda m: metti(self.ancora(m.group(2), self.enfasi(html.escape(m.group(1), quote=False)))), s)
         s = re.sub(r"(?<![\w(\"'=/])(https?://[^\s<>()]+[^\s<>().,;:!?'\"])",
@@ -366,7 +370,12 @@ class Pagina:
         s = html.escape(s, quote=False)
         s = self.enfasi(s)
         s = self.riferimenti(s)
-        return re.sub(r"\x00(\d+)\x00", lambda m: segnaposto[int(m.group(1))], s)
+
+        # Un segnaposto può contenerne altri: il codice dentro il testo di un link.
+        def ripristina(t):
+            return re.sub(r"\x00(\d+)\x00", lambda m: ripristina(segnaposto[int(m.group(1))]), t)
+
+        return ripristina(s)
 
     def enfasi(self, s):
         s = re.sub(r"\*\*(?!\s)(.+?)(?<!\s)\*\*", r"<strong>\1</strong>", s)
