@@ -4,22 +4,27 @@ Vale per i progetti Unity collegati a Claude con `unity-setup-claude-blender` (U
 
 ## Worktree e Editor
 
-Ogni sessione lavora nel suo worktree; l'Editor resta aperto sul **checkout principale**. Per compilare e testare l'Editor non serve.
+Ogni sessione lavora nel suo worktree. Per compilare e testare l'Editor non serve: può essere chiuso, o aperto su un altro checkout.
 
-- **Compilazione e test**: `tools/unity-check.sh` lancia Unity in batchmode sul worktree in cui sta, anche con l'Editor aperto sul checkout principale. Senza argomenti compila e fa girare tutti i test EditMode; `--filter "<classi o namespace separati da |>"` ne fa girare una parte; `--compile-only` controlla solo la compilazione. Esce con 0 se va tutto bene, 1 per errori di compilazione, 2 per test falliti, 3 per il resto; log e risultati in `Logs/unity-check/`. La prima volta in un worktree clona la `Library/` dal checkout principale (copia APFS: pochi secondi, niente spazio in più). Se l'Editor è aperto proprio su quel worktree lo script si rifiuta: lì si ricompila e si testa via MCP.
+- **Compilazione e test**: `tools/unity-check.sh` lancia Unity in batchmode sul worktree in cui sta, con l'Editor chiuso o aperto su un altro checkout. Senza argomenti compila e fa girare tutti i test EditMode; `--filter "<classi o namespace separati da |>"` ne fa girare una parte; `--compile-only` controlla solo la compilazione. Esce con 0 se va tutto bene, 1 per errori di compilazione, 2 per test falliti, 3 per il resto; log e risultati in `Logs/unity-check/`. La prima volta in un worktree clona la `Library/` dal checkout principale (copia APFS: pochi secondi, niente spazio in più). Se l'Editor è aperto proprio su quel worktree lo script si rifiuta: lì si ricompila e si testa via MCP.
 - **Processi pesanti**: Unity in batchmode (test, compilazione, build) si lancia solo con `tools/pesante.sh <comando>`, come fa `unity-check.sh`. Lo script tiene al massimo 6 processi pesanti su tutto il Mac, contando quelli di tutte le sessioni e di tutti i progetti (il lucchetto è comune), aspetta che il carico scenda e li fa girare con `nice -n 10` e un timeout. Per tanti in parallelo `xargs -P 6 ... tools/pesante.sh ...`, mai un ciclo con `&`. L'hook `tools/hooks/blocca_pesanti.py` rifiuta ogni comando che lancia Unity in batchmode senza `pesante.sh`: non si aggira.
 - **Sessioni in parallelo**: sullo stesso Mac possono lavorare insieme più sessioni, anche di progetti Unity diversi. Compilazione, test, build e tutto il lavoro senza Editor vanno in parallelo, entro il tetto comune di `pesante.sh`. L'Editor via MCP invece lo usa **una sessione alla volta, su tutti i progetti Unity del Mac**: `unity-mcp` è uno solo, a livello utente.
 - **Quale Editor risponde**: il relay del MCP si collega al primo Editor che trova fra i `bridge-*.json` di `~/.unity/mcp/connections/`, anche se è di un altro progetto. Lì restano anche i file di Editor già chiusi, e il relay risponde «Named pipe socket file not found»: controlla `editor_pid` con `ps -p` e togli solo i file dei pid morti.
 - **Di chi è l'Editor**: prima di **ogni** comando MCP, anche uno che legge soltanto, leggi `Application.dataPath`.
   - È tuo se è la `Assets` del tuo worktree, oppure del checkout principale del tuo progetto, che non è di nessuna sessione: lì puoi lavorare.
   - È di un'altra sessione se è la `Assets` di un altro worktree dello stesso progetto, o di un altro progetto. Allora non gli mandi comandi e non lo chiudi: dillo all'utente e aspetta che si liberi. L'utente preferisce aspettare piuttosto che chiudere l'Editor di un'altra sessione.
-- **L'Editor nel worktree**: solo per il lavoro che vuole l'Editor — scene e prefab via MCP, Play mode, catture. Allora lo sposti tu, senza chiedere:
-  1. l'Editor collegato si chiude solo se è **tuo** («Di chi è l'Editor»): del checkout principale del tuo progetto o del tuo worktree. Se è di un altro progetto o di un altro worktree, fermati e aspetta. Se è tuo, controlla che non sia in Play mode e che nessuna scena sia `isDirty`; se lo è, chiedi all'utente. Poi chiudilo via MCP con `EditorApplication.delayCall += () => EditorApplication.Exit(0)` e aspetta che il processo esca (in background ci mette circa 40 s);
+- **Chiudere l'Editor**: si chiude solo se è **tuo** («Di chi è l'Editor»): del checkout principale del tuo progetto o del tuo worktree. Prima di chiuderlo:
+  - non deve essere in Play mode;
+  - nessuna scena deve essere `isDirty`: se ce n'è una, chiedi all'utente;
+  - le impostazioni globali toccate in prova tornano com'erano, per esempio `runInBackground` a `false`.
+
+  Poi chiudilo via MCP con `EditorApplication.delayCall += () => EditorApplication.Exit(0)` e aspetta che il processo esca (in background ci mette circa 40 s). Se la chiusura viene rifiutata, o il processo non esce, dillo subito all'utente: altri progetti aspettano l'Editor.
+- **L'Editor nel worktree**: solo per il lavoro che vuole l'Editor — scene e prefab via MCP, Play mode, catture. Allora lo apri tu sul worktree, senza chiedere:
+  1. se c'è un Editor collegato ed è tuo, chiudilo («Chiudere l'Editor»). Se è di un altro progetto o di un altro worktree, fermati e aspetta;
   2. se il worktree non ha `Library/`, clonala a Editor chiuso: `cp -cR <checkout principale>/Library <worktree>/Library`;
   3. apri il worktree con `open -na /Applications/Unity/Hub/Editor/<versione>/Unity.app --args -projectPath <worktree>`. L'Editor è pronto quando in `~/.unity/mcp/connections/` compare un `bridge-*.json` col `project_path` del worktree (circa un minuto).
-
-  A lavoro finito riporta l'Editor sul checkout principale, con gli stessi passi.
-- **Dopo il merge** il worktree si cancella, perché ogni `Library/` pesa qualche GB: chiudi l'Editor se è aperto lì, `git worktree remove <worktree>` e `git branch -d <branch>`.
+- **A lavoro finito** chiudi l'Editor che hai usato («Chiudere l'Editor»), dovunque sia aperto. Non chiederlo all'utente e non riaprirlo altrove: altri progetti sullo stesso Mac lo aspettano.
+- **Dopo il merge** il worktree si cancella, perché ogni `Library/` pesa qualche GB: se l'Editor è ancora aperto lì, chiudilo («Chiudere l'Editor»); poi `git worktree remove <worktree>` e `git branch -d <branch>`.
 - In un worktree Unity riscrive `.vscode/settings.json` col nome della soluzione del worktree: quella modifica resta fuori dai commit.
 
 ## Regole dell'Editor
