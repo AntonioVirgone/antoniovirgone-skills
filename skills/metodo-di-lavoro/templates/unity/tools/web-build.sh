@@ -8,8 +8,12 @@
 # Uso:  tools/web-build.sh [--serve [porta]]
 #   --serve  finita la build, la serve su http://localhost:<porta>/ (8000 se non la dici) per provarla
 #
-# Esce in Builds/Web (fuori da git), log in Logs/web-build/unity.log. Esce con 0 se la build è riuscita, 1 se
-# no, 3 per ogni altro problema (Editor aperto qui, modulo WebGL mancante, Unity che non parte).
+# La build va in Builds/Web (fuori da git), il log in Logs/web-build/unity.log. Esce con 0 se la build è
+# riuscita, 1 se no, 64 per argomenti sbagliati, 3 per ogni altro problema (Editor aperto qui, modulo WebGL
+# mancante, Unity che non parte).
+#
+# Dal pacchetto build vuole: WebBuild.Build che scrive in Builds/Web ed esce con 0 o 1, il riepilogo nel log
+# con il prefisso [WebBuild], e il template Web che mette la versione nel meta naughtylab-version (push.sh).
 
 set -u
 
@@ -25,7 +29,7 @@ port=8000
 while (( $# > 0 )); do
   case $1 in
     --serve) serve=1; [[ ${2:-} =~ ^[0-9]+$ ]] && { port=$2; shift; } ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     *) echo "[web-build] argomento sconosciuto: $1" >&2; exit 64 ;;
   esac
   shift
@@ -56,7 +60,8 @@ fi
 mkdir -p "$OUT"
 rm -f "$LOG"
 
-args=(-batchmode -nographics -quit -projectPath "$ROOT" -buildTarget WebGL -executeMethod NaughtyLab.Build.WebBuild.Build -logFile "$LOG")
+args=(-batchmode -nographics -quit -projectPath "$ROOT" -buildTarget WebGL
+      -executeMethod NaughtyLab.Build.WebBuild.Build -logFile "$LOG")
 
 echo "[web-build] Unity $VERSION in batchmode su $ROOT (log: $LOG)" >&2
 started=$(date +%s)
@@ -65,7 +70,7 @@ status=$?
 echo "[web-build] Unity è uscito con $status dopo $(( $(date +%s) - started )) s" >&2
 
 grep -E "error CS[0-9]+" "$LOG" 2>/dev/null | sed -E 's/^[[:space:]]+//' | sort -u | head -30
-grep -F "[WebBuild]" "$LOG" | tail -1
+grep -F "[WebBuild]" "$LOG" 2>/dev/null | tail -1
 
 # WebBuild.Build esce con 1 se la build non riesce; ogni altro stato è Unity che non parte o non finisce.
 case $status in
@@ -74,9 +79,9 @@ case $status in
   *) echo "[web-build] Unity non ha finito bene ($status): guarda $LOG" >&2; exit 3 ;;
 esac
 
-# Unity riscrive da sé qualche asset durante la build (il prefiltro degli shader URP in Assets/Settings, le
-# impostazioni di release in ProjectSettings se la build non le rimette): sono modifiche sue, non della build,
-# e restano fuori dai commit.
+# Unity riscrive da sé qualche asset durante la build (in ProjectSettings, e il prefiltro degli shader URP in
+# Assets/Settings, dove il template URP mette i suoi asset): sono modifiche sue, non della build, e restano
+# fuori dai commit.
 rewritten=$(git -C "$ROOT" status --short -- ProjectSettings Assets/Settings)
 if [[ -n $rewritten ]]; then
   echo "[web-build] Unity ha riscritto questi file; se non li avevi cambiati tu, rimettili com'erano con" \
