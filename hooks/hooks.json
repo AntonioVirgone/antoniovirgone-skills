@@ -1,0 +1,16 @@
+{
+  "description": "Copia nei worktree dei progetti Unity le approvazioni MCP già date nel checkout principale",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/approvazione-mcp.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

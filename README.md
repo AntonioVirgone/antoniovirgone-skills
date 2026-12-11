@@ -19,6 +19,8 @@ Plugin di Claude Code con le mie skill. Si invocano con il prefisso del plugin:
 | `/antoniovirgone-skills:app-in-locale` | L'app su simulatore, emulatore o telefono collegato, con Metro e l'API locale. |
 | `/antoniovirgone-skills:unity-setup-claude-blender` | Un progetto Unity collegato a Claude Code (Unity MCP) e a Blender (Blender MCP), con Git LFS e un CLAUDE.md con le regole per l'Editor. |
 
+Il plugin ha anche un hook, [`hooks/approvazione-mcp.sh`](hooks/approvazione-mcp.sh), che a ogni inizio di sessione copia nel worktree di un progetto Unity le approvazioni MCP già date nel checkout principale, perché l'Editor aperto sul worktree non chieda di nuovo «New MCP Connection». Negli altri progetti non fa nulla.
+
 Ogni progetto segue [`metodo-di-lavoro`](skills/metodo-di-lavoro/SKILL.md) e nel suo `CLAUDE.md` e in `docs/agents/` tiene solo quello che è suo: repo, aree, ordine delle milestone, comandi del rilascio.
 
 Le quattro skill sui servizi esterni seguono le regole comuni di [`skills/servizi-esterni.md`](skills/servizi-esterni.md): l'agente usa le CLI dove ci sono, e per i passi da console (login, termini, chiavi da scaricare) scrive un wizard che lanci tu. L'ordine è `firebase-progetto`, `deploy-online`, `app-di-test`; `app-in-locale` serve da subito.
