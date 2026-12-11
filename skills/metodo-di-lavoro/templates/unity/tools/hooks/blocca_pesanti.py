@@ -38,6 +38,11 @@ READERS = {
 PREFIXES = {"nice", "nohup", "time", "exec", "env", "caffeinate", "sudo", "xargs", "if", "elif", "while", "until", "!"}
 SEGMENT = re.compile(r"\n|;|&&|\|\||\||&|\$\(|`|\(|\)|\{|\}|\bthen\b|\bdo\b|\belse\b")
 ASSIGN = re.compile(r"(?:^|[\s;&|(])([A-Za-z_]\w*)=(\"[^\"]*\"|'[^']*'|[^\s;&|()]+)")
+# Un array assegnato su una riga: args=(-batchmode ...).
+ARRAY = re.compile(r"\b[A-Za-z_]\w*=\([^)]*\)")
+# Un array della shell che va a capo (#19): l'assegnazione apre la riga (anche dopo local, declare…) e la )
+# che lo chiude sta più giù. Solo a inizio riga: subprocess.run(args=( in Python è una chiamata, non un array.
+ARRAY_START = re.compile(r"^\s*(?:(?:local|declare|typeset|readonly|export)(?:\s+-\w+)*\s+)?[A-Za-z_]\w*=\([^)]*$")
 MAX_FILE = 1_000_000
 # Gli script che l'hook segue; un file con un'altra estensione lo segue solo se comincia con #!.
 SCRIPTS = (".sh", ".bash", ".zsh", ".command", ".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl")
@@ -73,11 +78,26 @@ def first_word(segment):
     return os.path.basename(words[0]) if words else ""
 
 
+def logical_lines(text):
+    """Le righe del testo, con un array della shell che va a capo riunito nella riga che lo apre."""
+    lines = text.splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if ARRAY_START.match(line):
+            end = next((j for j in range(i + 1, len(lines)) if ")" in lines[j]), None)
+            if end is not None:
+                line = " ".join([line] + [part.strip() for part in lines[i + 1:end + 1]])
+                i = end
+        i += 1
+        yield line
+
+
 def segments(text):
     """I pezzi del testo, ognuno un comando a sé."""
-    for line in text.splitlines():
+    for line in logical_lines(text):
         # Un array assegnato (args=(-batchmode ...)) non lancia niente: le sue parentesi non vanno spezzate.
-        line = re.sub(r"\b[A-Za-z_]\w*=\([^)]*\)", "ARRAY=", line)
+        line = ARRAY.sub("ARRAY=", line)
         for segment in SEGMENT.split(line):
             yield segment.strip()
 

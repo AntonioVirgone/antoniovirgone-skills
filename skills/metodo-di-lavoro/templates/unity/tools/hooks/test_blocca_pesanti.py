@@ -77,6 +77,24 @@ class Blocca(unittest.TestCase):
             script(folder, "lancia", f"#!/bin/bash\n{UNITY} -batchmode -quit\n")
             self.assertTrue(problems("./lancia", folder))
 
+    def test_array_a_capo_lanciato_senza_pesante_sh(self):
+        # L'array su più righe è un'assegnazione, ma il lancio che lo usa senza pesante.sh resta bloccato (#19).
+        launch = f'UNITY="{UNITY}"\nargs=(-batchmode -quit\n      -executeMethod Gioco.Build)\n"$UNITY" "${{args[@]}}"\n'
+        self.assertTrue(problems(launch))
+        with tempfile.TemporaryDirectory() as folder:
+            script(folder, "build.sh", "#!/bin/bash\n" + launch)
+            self.assertTrue(problems("bash build.sh", folder))
+
+    def test_array_che_non_si_chiude(self):
+        # Senza la ) che lo chiude non è un array: le righe restano lette.
+        self.assertTrue(problems(f"args=(\n{UNITY} -batchmode -quit\n"))
+
+    def test_argomenti_di_una_funzione_a_capo(self):
+        # Un argomento con nome che va a capo dentro una chiamata (Python) lancia davvero: non è un array.
+        with tempfile.TemporaryDirectory() as folder:
+            script(folder, "lancia.py", f'import subprocess\nsubprocess.run(args=(\n    "{UNITY}", "-batchmode"))\n')
+            self.assertTrue(problems("python3 lancia.py", folder))
+
     def test_rifiuta_dal_json(self):
         data = {"tool_name": "Bash", "tool_input": {"command": f"{UNITY} -batchmode"}, "cwd": ROOT}
         with mock.patch.object(sys, "stdin", io.StringIO(json.dumps(data))), redirect_stderr(io.StringIO()):
@@ -92,6 +110,35 @@ class Lascia(unittest.TestCase):
         self.assertFalse(problems("tools/unity-check.sh"))
         self.assertFalse(problems('tools/unity-check.sh --filter "Game.Tests"'))
         self.assertFalse(problems("tools/unity-check.sh --compile-only"))
+
+    def test_array_a_capo(self):
+        # Gli argomenti di Unity in un array che va a capo, poi lanciati con pesante.sh (#19).
+        with tempfile.TemporaryDirectory() as folder:
+            script(folder, "build.sh", f'#!/bin/bash\nUNITY="{UNITY}"\n'
+                                       'args=(-batchmode -nographics -quit -projectPath "$ROOT"\n'
+                                       '      -executeMethod Gioco.Build -logFile "$LOG")\n'
+                                       'local altri=(\n  -runTests\n)\n'
+                                       '"$ROOT/tools/pesante.sh" "$UNITY" "${args[@]}"\n')
+            self.assertFalse(problems("bash build.sh", folder))
+
+    @unittest.skipUnless(os.path.isfile(os.path.join(ROOT, "tools", "web-build.sh")), "un progetto senza build Web")
+    def test_web_build(self):
+        # Il template della build Web, con l'array degli argomenti che va a capo (#19).
+        self.assertFalse(problems("tools/web-build.sh"))
+        self.assertFalse(problems("tools/web-build.sh --serve 8001"))
+
+    def test_ogni_script_dei_tools(self):
+        # Nessuno script di tools/ (nella skill, quelli dei template) è bloccato dall'hook: un template nuovo, o
+        # uno script nuovo del progetto, non si rompe contro l'hook (#19).
+        found = []
+        for folder, dirs, files in os.walk(os.path.join(ROOT, "tools")):
+            dirs[:] = [name for name in dirs if name != "hooks"]
+            found += [os.path.relpath(os.path.join(folder, name), ROOT) for name in files
+                      if blocca_pesanti.is_script(os.path.join(folder, name))]
+        self.assertIn(os.path.join("tools", "unity-check.sh"), found)
+        for path in sorted(found):
+            with self.subTest(path):
+                self.assertFalse(problems(path))
 
     def test_aprire_l_editor(self):
         # La procedura «Worktree e Editor» apre l'Editor con open, non in batchmode.
