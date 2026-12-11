@@ -1,7 +1,7 @@
 {
   "name": "antoniovirgone-skills",
-  "version": "0.12.0",
-  "description": "Il metodo di lavoro comune a tutti i progetti (milestone, issue, branch, commit, rilasci, con una parte Unity), le skill per aprire issue, controllarne la prontezza, fare da regia a una milestone con una sottosessione per issue, chiudere le milestone, pubblicare su itch.io e generare la wiki interna del progetto, e le skill per impostare monorepo API + web + mobile, mettere online API e web, configurare Firebase, portare l'app sugli store di test e avviarla in locale, e collegare un progetto Unity a Claude Code e Blender.",
+  "version": "0.13.0",
+  "description": "Il metodo di lavoro comune a tutti i progetti (milestone, issue, branch, commit, rilasci, con una parte Unity), le skill per aprire issue, controllarne la prontezza, fare da regia a una milestone con una sottosessione per issue, anche in modo autonomo col passaggio di consegne quando il contesto si riempie, chiudere le milestone, pubblicare su itch.io e generare la wiki interna del progetto, e le skill per impostare monorepo API + web + mobile, mettere online API e web, configurare Firebase, portare l'app sugli store di test e avviarla in locale, e collegare un progetto Unity a Claude Code e Blender.",
   "author": {
     "name": "Antonio Virgone"
   },

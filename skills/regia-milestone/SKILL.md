@@ -1,6 +1,6 @@
 ---
 name: regia-milestone
-description: Fa da regia a una milestone intera — smista le issue in ordine, ne fa lavorare una alla volta in una sottosessione dedicata, porta all'utente PR e prove da approvare e, dopo il merge, allinea main e cancella il worktree prima della successiva. Vale per ogni progetto che segue il metodo di lavoro.
+description: Fa da regia a una milestone intera — smista le issue in ordine, ne fa lavorare una alla volta in una sottosessione dedicata, porta all'utente PR e prove da approvare e, dopo il merge, allinea main e cancella il worktree prima della successiva. Con il via per tutta la milestone la regia è autonoma — parte da sola con l'issue dopo e fa passare il lavoro a una sessione pulita quando il contesto di una sottosessione supera la soglia. Vale per ogni progetto che segue il metodo di lavoro.
 disable-model-invocation: true
 argument-hint: "M<n>"
 ---
@@ -10,6 +10,8 @@ argument-hint: "M<n>"
 Questa sessione è la **regia**: smista, avvia, controlla, riferisce. Il lavoro di ogni issue lo fa una sottosessione sua, nel suo worktree. Qui non si scrive codice. Le regole di issue, branch, PR e merge sono quelle della skill `metodo-di-lavoro`; nei progetti Unity vale anche il suo `UNITY.md` («Worktree e Editor»).
 
 Il ciclo per ogni issue è: **proposta → via dell'utente → sottosessione → PR → merge dell'utente → pulizia**. Poi si ricomincia con la prossima, finché la milestone non è chiusa.
+
+Se l'utente dà il via a **tutta la milestone** («lavorala da solo», «vai avanti da solo», «fai partire il regista»), la regia è **autonoma**: il ciclo è lo stesso, ma la regia parte da sola con l'issue dopo e una sottosessione che si avvicina al limite del contesto passa il lavoro a una sessione pulita. Le differenze sono nella sezione [7. Regia autonoma](#7-regia-autonoma).
 
 Le regole del ciclo le ha già decise l'utente, quindi non si richiedono:
 - **Il merge lo fa sempre l'utente.** La regia e le sottosessioni non fondono mai.
@@ -98,3 +100,59 @@ Fatto quando: main è sul merge appena fatto, il worktree e il branch non ci son
 ## 6. Fine del ciclo
 
 Quando restano solo il rilascio e le issue dell'utente, chiudi la milestone con la skill `chiusura-milestone`. Il ciclo finisce quando la milestone è chiusa.
+
+## 7. Regia autonoma
+
+Provata in Grim Descent su due issue, con quattro passaggi di consegne, l'11/12/2026 (AntonioVirgone/grim-descent#116). Valgono i passi da 1 a 6, con queste differenze.
+
+### Il via e le regole in più
+
+- **Il via è uno, per tutta la milestone.** Il «via esplicito» del passo 2 non si chiede issue per issue: la regia avvia la prossima da sola, se è `ready-for-agent`, senza blocchi aperti e senza una PR aperta. Davanti a un'issue che non lo è (`ready-for-human`, `needs-triage`, bloccata), a una PR e ai limiti del piano si ferma e lo dice all'utente.
+- **All'inizio chiedi una volta il permesso di archiviare le sottosessioni**: `archive_session` vuole il sì dell'utente, e senza le sottosessioni fermate col passaggio di consegne restano vive e tengono il loro worktree.
+- **I limiti del piano**, prima di ogni sottosessione: `get_usage` su `self`. Se il limite delle 5 ore o quello settimanale è sopra l'80%, non avviare: dì all'utente a che punto sono e quando si liberano.
+- **Il risveglio.** Con `wake_when_done: true` la regia riparte quando una sottosessione chiude un turno, anche senza un messaggio dell'utente. In prova l'app ha lasciato avviare sessioni anche al quarto risveglio di fila, e ne ha concessi almeno cinque. Una nota che dice solo che la sottosessione aspetta (una build, l'Editor) non chiede niente: riferiscila in una riga e aspetta la prossima.
+
+### La consegna
+
+Quella del passo 2, più:
+- che la sottosessione lavora per la regia autonoma e, se le arriva l'avviso «Passaggio di consegne», fa quello che dice [Passaggio di consegne](#passaggio-di-consegne) qui sotto;
+- che **non apre lei la sessione che la continua**: la apre la regia (una sessione avviata dal messaggio di un'altra può solo proporre una scheda, che l'utente deve cliccare);
+- nel rapporto finale, anche a quanti token di contesto è arrivata.
+
+### Il controllo della PR
+
+Quello che la sottosessione dice fatto, la regia lo verifica da sola, prima di portare la PR all'utente:
+- lo script di controllo del progetto lo **rilancia la regia** nel worktree della PR e deve uscire con 0 (in Unity `tools/unity-check.sh`): il log della sottosessione non basta;
+- il diff, nei punti che contano, e le catture, se la modifica si vede.
+
+Poi si ferma sulla PR, come al passo 4, e riparte con la prossima issue solo dopo il merge.
+
+### La soglia del contesto
+
+Il plugin ha un hook `PostToolUse` (`hooks/soglia_contesto.py`, in `hooks/hooks.json`) che gira in ogni sessione di ogni progetto. Dalla trascrizione legge i token del contesto all'ultimo messaggio dell'assistente e, sopra la soglia, aggiunge l'avviso del passaggio di consegne, una volta per superamento. Salta i subagenti e non blocca mai.
+
+- La soglia è in **token**: **400000** di partenza. La cambia `SOGLIA_CONTESTO_TOKEN` nell'`env` di `~/.claude/settings.json`, una configurazione dell'utente, che vale subito anche per le sessioni già aperte.
+- La soglia deve stare ben sopra il **costo d'apertura**: aprire una sessione e leggere un'issue col suo codice può costare 150000 token. Con una soglia così bassa una sessione arriva all'avviso solo leggendo, e ogni passaggio fa ripagare apertura e rilettura: in prova, a 150000, un'issue ha preso quattro sessioni.
+- L'avviso arriva anche alla regia e alle sessioni che non lavorano per lei: dice loro di riferirlo all'utente in una riga e andare avanti.
+
+### Passaggio di consegne
+
+**La sottosessione** che riceve l'avviso:
+1. finisce il passo in corso, senza cominciarne un altro;
+2. fa commit e push del suo branch;
+3. scrive sull'issue un commento che comincia con `## Passaggio di consegne`, con quattro parti: **Fatto** (con i commit e cosa non è ancora verificato), **Da fare** (i passi rimasti, nell'ordine), **Decisioni** (prese durante il lavoro, col perché, e quelle chieste all'utente con la risposta), **Branch** (il nome e l'ultimo commit);
+4. chiude il turno con l'ultima riga del messaggio esattamente così: `PASSAGGIO DI CONSEGNE #<issue> <branch>`.
+
+**La regia**, quando la nota di una sottosessione finisce con quella riga:
+1. controlla che il commento ci sia (`gh issue view <n> --json comments`) e che il branch sia su `origin` all'ultimo commit che il commento dice;
+2. apre una sessione `fresh` sullo stesso lavoro: `start_session` come al passo 2, con `source_branch` il branch della sottosessione. Quel branch resta preso dal suo worktree, quindi la continuazione lavora su un branch suo partito da lì, e la PR si apre da quello;
+3. nella consegna mette il numero dell'issue, il link del commento da cui ripartire (e quelli prima, se ce ne sono), che il branch della sottosessione non si tocca più, e di **leggere con parsimonia**: fidarsi del commento, aprire i file solo nei punti da cambiare, guardare le ultime righe degli script;
+4. archivia la sottosessione, col permesso chiesto all'inizio. Il suo worktree e il suo branch si puliscono dopo il merge, con quelli della continuazione: i suoi commit sono nella PR.
+
+`hand_off_to_session` non serve qui: fa un fork della conversazione, e il contesto passa intero.
+
+### Da sapere
+
+- **L'utente può parlare direttamente con una sottosessione**: provare una build, chiedere un ritocco, chiederle il merge. La regia lo sa solo dalla nota dopo: prima di andare avanti guarda lo stato vero (la PR fusa, `main`), non quello che ricorda.
+- Una sessione archiviata al merge può lasciare il worktree in *detached HEAD*: si pulisce come gli altri, dopo aver controllato che il commit sia in `main`.
+- L'alternativa provata a parole e scartata è abbassare la compattazione automatica (`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`): perde dettagli senza scriverli da nessuna parte, mentre il commento sull'issue resta e si rilegge.
