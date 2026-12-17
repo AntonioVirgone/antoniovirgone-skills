@@ -22,7 +22,7 @@ Prendi i valori da lì, così come sono scritti. Un dato che manca lo chiedi all
 
 ## Chi fa cosa
 
-- **L'agente**: caricamento, `butler status`, prova dalla pagina, tag e release GitHub, devlog, descrizione.
+- **L'agente**: caricamento, `butler status --json`, prova dalla pagina, tag e release GitHub, devlog, descrizione.
 - **L'utente**: quello che chiede il suo giudizio, il suo account o il suo dispositivo. Il via alla pubblicazione; `butler login`, una volta sola per Mac (butler poi tiene le credenziali sul Mac, e se le richiede il login resta a lui); la prova dal suo telefono e quella dei suoi progressi.
 
 ## I due browser
@@ -38,9 +38,15 @@ Dal worktree pulito della build (`chiusura-milestone`, passi 3 e 4), con lo scri
 butler push <cartella della build> <utente>/<gioco>:<canale> --userversion X.Y.Z
 ```
 
-Poi `butler status <utente>/<gioco>:<canale>`: quando mostra `X.Y.Z`, itch.io ha finito di elaborare la build. Se butler chiede l'accesso, dai all'utente `butler login`, aspetta che ti dica che è fatto e riparti dal caricamento.
+Poi aspetta che itch.io finisca di elaborare la build. Lo stato si legge dal JSON, non dalla tabella:
 
-Fatto quando: `butler status` mostra `X.Y.Z` sul canale.
+```bash
+butler status <utente>/<gioco>:<canale> --json
+```
+
+Nel canale, `head.userVersion` deve essere `X.Y.Z` e `head.state` deve essere `completed`; finché non lo è, riprova ogni 10-20 secondi. Nella tabella senza `--json`, il `<` davanti alla build non vuol dire «in elaborazione»: resta anche a build finita, e aspettare che sparisca fa solo perdere tempo. Se butler chiede l'accesso, dai all'utente `butler login`, aspetta che ti dica che è fatto e riparti dal caricamento.
+
+Fatto quando: in `butler status --json` il canale ha `head.userVersion` uguale a `X.Y.Z` e `head.state` uguale a `completed`.
 
 ## 2. Prova dalla pagina
 
