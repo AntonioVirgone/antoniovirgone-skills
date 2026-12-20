@@ -99,7 +99,12 @@ Fatto quando: main è sul merge appena fatto, il worktree e il branch non ci son
 
 ## 6. Fine del ciclo
 
-Quando restano solo il rilascio e le issue dell'utente, chiudi la milestone con la skill `chiusura-milestone`. Il ciclo finisce quando la milestone è chiusa.
+Quando restano solo il rilascio e le issue dell'utente, la milestone si chiude con la skill `chiusura-milestone`. La skill ha `disable-model-invocation: true`: la lancia solo l'utente. Una sottosessione non può né avviarla né rifarne i passi a mano. Quindi:
+- avvia la sottosessione del rilascio come al passo 2. La consegna le dice di leggere la skill, preparare la bozza della nota del rilascio e poi fermarsi ad aspettare il comando;
+- nella stessa riga del link della sottosessione, dai all'utente il comando da scrivere **lì**: `/antoniovirgone-skills:chiusura-milestone M<n>` (o `patch`);
+- i passi dell'utente restano suoi: l'ok al caricamento, la visibilità, la prova dal telefono.
+
+Provato in Corsair il 20/12/2026 (AntonioVirgone/corsair#147). Il ciclo finisce quando la milestone è chiusa.
 
 ## 7. Regia autonoma
 
@@ -107,7 +112,7 @@ Provata in Grim Descent su due issue, con quattro passaggi di consegne, l'11/12/
 
 ### Il via e le regole in più
 
-- **Il via è uno, per tutta la milestone.** Il «via esplicito» del passo 2 non si chiede issue per issue: la regia avvia la prossima da sola, se è `ready-for-agent`, senza blocchi aperti e senza una PR aperta. Davanti a un'issue che non lo è (`ready-for-human`, `needs-triage`, bloccata), a una PR e ai limiti del piano si ferma e lo dice all'utente.
+- **Il via è uno, per tutta la milestone.** Il «via esplicito» del passo 2 non si chiede issue per issue: la regia avvia la prossima da sola, se è `ready-for-agent`, senza blocchi aperti e senza una PR aperta. Davanti a un'issue che non lo è (`ready-for-human`, `needs-triage`, bloccata), a una PR, al rilascio (passo 6) e ai limiti del piano si ferma e lo dice all'utente.
 - **All'inizio chiedi una volta il permesso di archiviare le sottosessioni**: `archive_session` vuole il sì dell'utente, e senza le sottosessioni fermate col passaggio di consegne restano vive e tengono il loro worktree.
 - **I limiti del piano**, prima di ogni sottosessione: `get_usage` su `self`. Se il limite delle 5 ore o quello settimanale è sopra l'80%, non avviare: dì all'utente a che punto sono e quando si liberano.
 - **Il risveglio.** Con `wake_when_done: true` la regia riparte quando una sottosessione chiude un turno, anche senza un messaggio dell'utente. In prova l'app ha lasciato avviare sessioni anche al quarto risveglio di fila, e ne ha concessi almeno cinque. Una nota che dice solo che la sottosessione aspetta (una build, l'Editor) non chiede niente: riferiscila in una riga e aspetta la prossima.
