@@ -19,7 +19,7 @@ Ogni sessione lavora nel suo worktree. Per compilare e testare l'Editor non serv
   - nessuna scena deve essere `isDirty`: se ce n'è una, chiedi all'utente;
   - le impostazioni globali toccate in prova tornano com'erano, per esempio `runInBackground` a `false`.
 
-  Poi chiudilo via MCP con `EditorApplication.delayCall += () => EditorApplication.Exit(0)` e aspetta che il processo esca (in background ci mette circa 40 s). Se la chiusura viene rifiutata, o il processo non esce, dillo subito all'utente: altri progetti aspettano l'Editor.
+  Poi chiudilo via MCP con `EditorApplication.update += () => EditorApplication.Exit(0)` e aspetta che il processo esca (circa 10 s). Con l'Editor in background `update` gira ancora, mentre `delayCall` può non partire mai: in Corsair non è partito nemmeno dopo 3 minuti (Unity 6000.5.3f1, AntonioVirgone/corsair#143, #144). Se la chiusura viene rifiutata, o il processo non esce, dillo subito all'utente: altri progetti aspettano l'Editor.
 - **L'Editor nel worktree**: solo per il lavoro che vuole l'Editor — scene e prefab via MCP, Play mode, catture. Allora lo apri tu sul worktree, senza chiedere:
   1. se c'è un Editor collegato ed è tuo, chiudilo («Chiudere l'Editor»). Se è di un altro progetto o di un altro worktree, fermati e aspetta;
   2. se il worktree non ha `Library/`, clonala a Editor chiuso: `cp -cR <checkout principale>/Library <worktree>/Library`.
